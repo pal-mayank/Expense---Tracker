@@ -1,5 +1,5 @@
 #Learning Git Branches
-import json #Main Branch
+import json
 
 class Expense:
 
