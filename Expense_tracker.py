@@ -1,4 +1,21 @@
+import sqlite3
 import json
+
+connection = sqlite3.connect("expenses.db")
+
+cursor = connection.cursor()
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS expenses (
+    expense_id INTEGER PRIMARY KEY,
+    amount REAL NOT NULL CHECK( amount > 0),
+    category TEXT NOT NULL,
+    date TEXT NOT NULL,
+    description TEXT)
+""")
+
+connection.commit()
+
 
 class Expense:
 
@@ -26,11 +43,14 @@ class ExpenseTracker:
         except ValueError:
             print("Enter a valid ID.")
             return
-        for expense in self.expenses:
-            if expense_id == expense.expense_id:
-                return expense
-        return None
-    
+        cursor.execute("""
+        SELECT * FROM expenses
+        WHERE expense_id = ?
+        """,(expense_id,))
+
+        row = cursor.fetchone()
+        return row
+
     def add_expense(self):
         try :
             amount = float(input("Enter the amount :"))
@@ -50,33 +70,61 @@ class ExpenseTracker:
         
         description = input("Description :")
         date = input("Enter the date (DD-MM-YYYY):")
-        new_expense_id = max([expense.expense_id for expense in self.expenses],default = 0) + 1
-        self.expenses.append(Expense(new_expense_id,c.capitalize(),amount,date,description))
+
+        cursor.execute("""
+        INSERT INTO expenses (amount,category,date,description)
+        VALUES (?,?,?,?)
+        """,(amount,c.capitalize(),date,description))
+
+        connection.commit()
+
         print("Expense added successfully.")
 
     def view_expenses(self):
-        if len(self.expenses) == 0:
+        cursor.execute("""
+        SELECT * FROM expenses
+        """)
+
+        rows = cursor.fetchall()
+
+        if not rows:
             print("No expenses found.")
         else:
-            for expense in self.expenses:
-                print(expense)
+            for expense_id,amount,category,date,description in rows:
+                print(
+                    f"ID : {expense_id} | "
+                    f"Category : {category} |"
+                    f"Amount : ₹{amount} |"
+                    f"Date : {date} |"
+                    f"Description : {description}"   
+                    )
 
     def delete_expense(self):
         expense = self.search_expense()
         if expense is None:
             print("No expense found.")
             return
-        else:
-            self.expenses.remove(expense)
-            print("Expense deleted successfully.")
+        
+        expense_id = expense[0]
+
+        cursor.execute("""
+        DELETE FROM expenses
+        WHERE expense_id = ?
+         """,(expense_id,))
+
+        connection.commit()
+
+        print("Expense deleted successfully.")
 
     
     def update_expense(self):
         expense = self.search_expense()
         if expense is None:
             print("No expense such found.")
-        else:
-            while True:
+            return
+        expense_id = expense[0]
+
+        while True:
                     print("1.Amount")
                     print("2.Category")
                     print("3.Description")
@@ -93,7 +141,15 @@ class ExpenseTracker:
                         except ValueError:
                             print("Enter the amount in digits.")
                             return
-                        expense.amount = amount
+                        cursor.execute("""
+                        UPDATE expenses
+                        SET amount = ?
+                        WHERE expense_id =?
+                        """,(amount,expense_id))
+
+                        connection.commit()
+
+                        print("Amount updated successfully.")
                         break
                     
                     elif command == 2:
@@ -109,34 +165,59 @@ class ExpenseTracker:
                             return
 
                         if category == 1:
-                            expense.category = "Food"
+                            new_category = "Food"
                         elif category == 2:
-                            expense.category = "Travel"
+                            new_category = "Travel"
                         elif category == 3:
-                            expense.category = "Bills"
+                            new_category = "Bills"
                         elif category == 4:
-                            expense.category = "Miscellaneous"
+                            new_category = "Miscellaneous"
                         elif category == 5:
                             new_category = input("Enter the title of the new category:")
-                            expense.category = new_category
                             self.categories.append(new_category.capitalize())
                         else:
                             print("Enter valid option.")
+                            return
+
+                        cursor.execute("""
+                        UPDATE expenses
+                        SET category = ?
+                        WHERE expense_id = ?;
+                        """,(new_category,expense_id))
+
+                        connection.commit()
+                        print("Category updated successfully.")
                         break
+
                     
                     elif command == 3:
                         description = input("Enter the description :")
-                        expense.description = description
+                        cursor.execute("""
+                        UPDATE expenses
+                        SET description = ?
+                        WHERE expense_id = ?;
+                        """,(description,expense_id))
+
+                        connection.commit()
+
+                        print("Description updated successfully.")
                         break
 
                     elif command == 4:
                         date = input("Enter the date (DD-MM-YYYY) : ")
-                        expense.date = date
+                        cursor.execute("""
+                        UPDATE expenses
+                        SET date =?                                                
+                        WHERE expense_id = ?;
+                        """,(date,expense_id))
+
+                        connection.commit()
+
                         print("Date updated successfully.")
                         break
 
                     else:
-                        print("Enter valid commmand.")
+                        print("Enter valid command.")
 
     def category_summ(self):
         category_total = {}
