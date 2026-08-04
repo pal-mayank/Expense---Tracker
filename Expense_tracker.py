@@ -1,5 +1,5 @@
 import sqlite3
-import json
+
 
 connection = sqlite3.connect("expenses.db")
 
@@ -17,26 +17,11 @@ CREATE TABLE IF NOT EXISTS expenses (
 connection.commit()
 
 
-class Expense:
-
-    def __init__(self,expense_id,category,amount,date,description):
-        self.expense_id = expense_id
-        self.category = category
-        self.amount = amount
-        self.date = date
-        self.description = description
-
-    def __str__(self):
-        return f"Expense #{self.expense_id}\n Category : {self.category}\n Amount : ₹{self.amount}\n Description : {self.description}\n Date : {self.date}"
-
 class ExpenseTracker:
 
     
     categories = ["Food", "Travel", "Bills", "Miscellaneous"]
     
-    def __init__(self):
-        self.expenses = []
- 
     def search_expense(self):
         try:
             expense_id = int(input("Enter the Expense ID:"))
@@ -120,7 +105,7 @@ class ExpenseTracker:
     def update_expense(self):
         expense = self.search_expense()
         if expense is None:
-            print("No expense such found.")
+            print("No expense found.")
             return
         expense_id = expense[0]
 
@@ -144,7 +129,7 @@ class ExpenseTracker:
                         cursor.execute("""
                         UPDATE expenses
                         SET amount = ?
-                        WHERE expense_id =?
+                        WHERE expense_id = ?
                         """,(amount,expense_id))
 
                         connection.commit()
@@ -220,48 +205,35 @@ class ExpenseTracker:
                         print("Enter valid command.")
 
     def category_summ(self):
-        category_total = {}
-        for category in self.categories:
-            category_total[category] = 0
-        for expense in self.expenses:
-            category_total[expense.category] = category_total[expense.category] + expense.amount
-        for category , total in category_total.items():
-            print(f"{category} : {total}")
+        cursor.execute("""
+        SELECT category, SUM(amount)
+        FROM expenses
+        GROUP BY category;
+        """)
+
+        rows = cursor.fetchall()
+
+        if not rows:
+            print("No expenses found.")
+        else:
+            for category,total in rows:
+                print(f"{category} : ₹{total}")
 
     def monthly_summ(self):
-        date = input("Enter the month you wwant the expense for (MM-YYYY):")
-        monthly_total = 0
-        for expense in self.expenses:
-            date_month = expense.date[3:10]
-            if date_month == date:
-                monthly_total += expense.amount
-        print(f"The monthly total expense for the month {date} is {monthly_total}")
+        date = input("Enter the month you want the expense for (MM-YYYY):")
 
-    def save_data(self):
-        data = {}
-        for expense in self.expenses:
-            data[expense.expense_id] = vars(expense)
+        cursor.execute("""
+        SELECT SUM(amount)
+        FROM expenses
+        WHERE SUBSTR(date , 4, 7) = ?;
+        """,(date,))
 
-        with open("expense.json","w") as f:
-            json.dump(data,f,indent = 4)
-        print("Data saved successfullly.")
-
-    def load_data(self):
-        try:
-            with open("expense.json", "r") as f:
-                data = json.load(f)
-
-                self.expenses = []
-                for expense_data in data.values():
-                    expense = Expense(**expense_data)
-                    self.expenses.append(expense)
-                print("Data loaded successfully")
-        
-        except FileNotFoundError:
-            print("No saved data found.")
-
-
-            
+        row = cursor.fetchone()
+        if row[0] is None:
+            print("No expenses found.")
+        else:
+            print(f"The monthly expense for the month of {date} is ₹{row[0]}")
+          
 
     def menu(self):
         while True:
@@ -271,9 +243,7 @@ class ExpenseTracker:
             print("4. Delete an expense")
             print("5. Category summary")
             print("6. Monthly summary")
-            print("7. Save")
-            print("8.Load")
-            print("9.Exit")
+            print("7. Exit")
             
             try:
                 command = int(input("Enter a command : "))
@@ -297,21 +267,17 @@ class ExpenseTracker:
             
             elif command == 6:
                 self.monthly_summ()
-            
+
             elif command == 7:
-                self.save_data()
-
-            elif command == 8:
-                self.load_data()
-
-            elif command == 9:
                 print("Goodbye!")
                 break
 
             else:
-                print("Enter valid comand.")
+                print("Enter valid command.")
                 
 
 
 tracker = ExpenseTracker()
 tracker.menu()
+
+connection.close()
